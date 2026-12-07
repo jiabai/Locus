@@ -92,6 +92,43 @@ async function protectedState(prisma: PrismaClient) {
   };
 }
 
+test("serves only the current managed model metadata without a session or a quota debit", async () => {
+  const { app, store, headers, userId } = await prepare();
+  const origin = await app.listen({ host: "127.0.0.1", port: 0 });
+  const modelUrl = `${origin}/api/desktop/llm/model`;
+  const entitlement = await store.getEntitlement(userId);
+
+  const unconfigured = await fetch(modelUrl);
+  expect(unconfigured.status).toBe(200);
+  expect(await unconfigured.json()).toEqual({ model: null });
+
+  for (const [provider, model] of [
+    ["openai_compatible", "supplier/original-model"],
+    ["openai", "updated-model"],
+  ]) {
+    const saved = await fetch(`${origin}/admin/api/llm-config`, {
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json" },
+      body: JSON.stringify({
+        provider,
+        model,
+        base_url: "https://llm.example/v1",
+        api_key: "admin-test-llm-key",
+        timeout_seconds: 30,
+      }),
+    });
+    expect(saved.status).toBe(200);
+    await saved.json();
+
+    const response = await fetch(modelUrl);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({ model: { id: model, provider } });
+  }
+
+  expect(await store.getEntitlement(userId)).toEqual(entitlement);
+});
+
 const routes = [
   { name: "logout", path: "/admin/auth/logout", payload: {} },
   { name: "activation", path: "/admin/api/activation-codes", payload: { redeem_window_days: 7 } },

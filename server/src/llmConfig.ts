@@ -39,8 +39,12 @@ export class LlmConfigService {
   }
 
   async isConfigured(): Promise<boolean> {
-    const config = await this.options.store.getLlmConfig();
-    return Boolean(config && config.encryptedApiKey && config.baseUrl && config.model);
+    return (await this.getConfiguredRecord()) !== null;
+  }
+
+  async getManagedModel() {
+    const config = await this.getConfiguredRecord();
+    return config && { id: config.model, provider: config.provider };
   }
 
   async saveConfig(input: {
@@ -75,8 +79,8 @@ export class LlmConfigService {
   }
 
   async getDesktopConfig(): Promise<DesktopLlmConfig | null> {
-    const config = await this.options.store.getLlmConfig();
-    if (!config || !config.encryptedApiKey || !config.baseUrl || !config.model) {
+    const config = await this.getConfiguredRecord();
+    if (!config) {
       return null;
     }
     return {
@@ -86,6 +90,11 @@ export class LlmConfigService {
       apiKey: decryptSecret(config.encryptedApiKey, requireEncryptionKey(this.options.encryptionKey)),
       timeoutSeconds: config.timeoutSeconds,
     };
+  }
+
+  private async getConfiguredRecord(): Promise<LlmConfigRecord | null> {
+    const config = await this.options.store.getLlmConfig();
+    return config && config.encryptedApiKey && config.baseUrl && config.model ? config : null;
   }
 }
 

@@ -26,6 +26,11 @@ export function registerDesktopLlmRoutes(
   app: FastifyInstance,
   dependencies: DesktopLlmRouteDependencies,
 ): void {
+  app.get("/api/desktop/llm/model", async (_request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    return { model: await dependencies.llmConfig.getManagedModel() };
+  });
+
   app.post("/api/desktop/llm/checkouts", async (request, reply) => {
     const session = await authenticateDesktop(
       dependencies.store,

@@ -50,6 +50,7 @@ const expectedRoutes: Record<(typeof featureRouteFiles)[number], string[]> = {
     "POST /auth/email/verify",
   ],
   "desktopLlm.ts": [
+    "GET /api/desktop/llm/model",
     "POST /api/desktop/llm/checkouts",
     "POST /api/desktop/anysearch/checkout",
   ],
